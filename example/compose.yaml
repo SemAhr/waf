@@ -1,0 +1,20 @@
+services:
+  waf:
+    image: nginx-waf:latest
+    container_name: nginx_waf_example
+    ports:
+      - "80:80"
+      - "443:443"
+    env_file:
+      - .env
+    volumes:
+      - ./conf.d:/etc/nginx/conf.d:ro
+      - ./snippets:/etc/nginx/snippets:ro
+      - ./sites-available:/etc/nginx/sites-available:ro
+      - ./logs:/var/log/nginx
+      - ./letsencrypt:/etc/letsencrypt
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535
+    restart: unless-stopped
