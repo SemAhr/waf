@@ -120,8 +120,8 @@ RUN ./configure \
     --sbin-path=/usr/sbin/nginx \
     --modules-path=/etc/nginx/modules \
     --conf-path=/etc/nginx/nginx.conf \
-    --error-log-path=/var/log/nginx/error.log \
-    --http-log-path=/var/log/nginx/access.log \
+    --error-log-path=/tmp/nginx-logs/error.log \
+    --http-log-path=/tmp/nginx-logs/access.log \
     --pid-path=/run/nginx.pid \
     --lock-path=/run/nginx.lock \
     --with-compat \
@@ -194,9 +194,9 @@ RUN mkdir -p \
     /var/lib/letsencrypt \
     /var/log/letsencrypt \
     /var/cache/nginx \
-    /var/log/nginx \
+    /tmp/nginx-logs \
     /run \
-    && chown -R www-data:www-data /var/cache/nginx /var/log/nginx /var/www/_letsencrypt
+    && chown -R www-data:www-data /var/cache/nginx /tmp/nginx-logs /var/www/_letsencrypt
 
 # Minimal config files
 COPY nginx.conf /etc/nginx/nginx.conf

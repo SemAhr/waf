@@ -71,10 +71,15 @@ prepare_directories() {
         /var/lib/letsencrypt \
         /var/log/letsencrypt \
         /var/cache/nginx \
-        /var/log/nginx \
+        /tmp/nginx-logs \
         /run
 
-    chown -R www-data:www-data "$LETSENCRYPT_WEBROOT" /var/cache/nginx /var/log/nginx 2>/dev/null || true
+    chown -R www-data:www-data "$LETSENCRYPT_WEBROOT" /var/cache/nginx /tmp/nginx-logs 2>/dev/null || true
+
+    touch /tmp/nginx-logs/access.log /tmp/nginx-logs/error.log 2>/dev/null || \
+        fatal "Cannot write to /tmp/nginx-logs. If it is a bind mount, fix host permissions or use a container-managed volume."
+
+    chmod 0644 /tmp/nginx-logs/access.log /tmp/nginx-logs/error.log 2>/dev/null || true
 }
 
 validate_nginx() {

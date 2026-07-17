@@ -11,7 +11,7 @@ services:
       - ./conf.d:/etc/nginx/conf.d:ro
       - ./snippets:/etc/nginx/snippets:ro
       - ./sites-available:/etc/nginx/sites-available:ro
-      - ./logs:/var/log/nginx
+      - ./logs:/tmp/nginx-logs
       - ./letsencrypt:/etc/letsencrypt
     ulimits:
       nofile:
