@@ -2,6 +2,27 @@
 
 This image builds Nginx with ModSecurity, the OWASP Core Rule Set, and the `headers-more` module. At runtime, it can either use externally provided certificates or manage a Let's Encrypt certificate with Certbot using the ACME HTTP-01 `webroot` challenge.
 
+ModSecurity is configured in `DetectionOnly` mode by default. Review the logs and tune the OWASP CRS rules for each protected application before enabling blocking mode.
+
+## Quick start
+
+Build the image from the repository root:
+
+```bash
+podman build -t nginx-waf:latest -f Containerfile .
+```
+
+Then configure and start the included example:
+
+```bash
+cd example
+cp .env.example .env
+# Edit .env, conf.d/upstreams.conf, and sites-available/*.conf.
+podman compose up -d
+```
+
+The example uses placeholder domains and backend addresses and is not ready to run unchanged. See [`example/README.md`](example/README.md) for prerequisites, configuration, persistence, and operational guidance.
+
 ## Repository layout
 
 Files required to build the image stay at the repository root:
@@ -38,10 +59,10 @@ Enables or disables Certbot management.
 LETSENCRYPT_ENABLED: "true"
 ```
 
-| Value | Behavior |
-|---|---|
-| `true` | Enables initial certificate synchronization and optional automatic renewal. |
-| Any other value | Disables Let's Encrypt integration completely. |
+| Value           | Behavior                                                                    |
+| --------------- | --------------------------------------------------------------------------- |
+| `true`          | Enables initial certificate synchronization and optional automatic renewal. |
+| Any other value | Disables Let's Encrypt integration completely.                              |
 
 Only the exact value `true` is treated as enabled.
 
@@ -59,10 +80,10 @@ Controls whether the container keeps a periodic renewal process running.
 AUTO_RELOAD_CERTS: "true"
 ```
 
-| Value | Behavior |
-|---|---|
-| `true` | Periodically runs `certbot renew` and reloads Nginx only when Certbot actually renews a certificate. |
-| Any other value | Does not run a background renewal loop. Manual renewal is done by recreating the container. |
+| Value           | Behavior                                                                                             |
+| --------------- | ---------------------------------------------------------------------------------------------------- |
+| `true`          | Periodically runs `certbot renew` and reloads Nginx only when Certbot actually renews a certificate. |
+| Any other value | Does not run a background renewal loop. Manual renewal is done by recreating the container.          |
 
 Invalid combination:
 
@@ -96,11 +117,11 @@ Accepted format:
 Supported units:
 
 | Unit | Meaning |
-|---|---|
-| `s` | Seconds |
-| `m` | Minutes |
-| `h` | Hours |
-| `d` | Days |
+| ---- | ------- |
+| `s`  | Seconds |
+| `m`  | Minutes |
+| `h`  | Hours   |
+| `d`  | Days    |
 
 Validation regex:
 
@@ -150,11 +171,22 @@ LETSENCRYPT_DOMAINS: "example.com,www.example.com,api.example.com"
 Rules:
 
 - required when `LETSENCRYPT_ENABLED=true`;
-- must contain at least one valid non-empty value;
+- must contain at least one non-empty value after whitespace is removed;
+- domain ownership and DNS validity are verified by the certificate authority, not by this container;
 - represents the full desired SAN set;
 - is not interpreted as an incremental list.
 
 When this value changes, recreate the container so the bootstrap flow can re-run Certbot with the full desired domain list.
+
+### `LETSENCRYPT_STAGING`
+
+Uses the Let's Encrypt staging environment when set to the exact value `true`.
+
+```yaml
+LETSENCRYPT_STAGING: "true"
+```
+
+Use staging while testing domains or configuration to avoid production certificate rate limits. Staging certificates are not trusted by browsers. Set this variable to any other value, or omit it, to use the production environment.
 
 ### `LETSENCRYPT_CERT_NAME`
 
@@ -177,7 +209,7 @@ Final certificate paths:
 
 ## HTTPS site classification
 
-Any file under `/etc/nginx/sites-available` that contains active TLS directives must include this marker before the first active directive:
+Any file under `/etc/nginx/sites-available` that contains active TLS directives must include this marker before the first non-comment, non-blank directive:
 
 ```nginx
 # https_site
@@ -212,14 +244,14 @@ Active TLS directives are detected with:
 
 Validation matrix:
 
-| Active TLS directive | `# https_site` marker | Result |
-|---|---|---|
-| Yes | Yes | Valid HTTPS file. |
-| Yes | No | Error. The container exits before starting Nginx. |
-| No | No | Valid HTTP or general configuration file. |
-| No | Yes | Error. The marker is inconsistent or stale. |
+| Active TLS directive | `# https_site` marker before the first active directive | Result                                            |
+| -------------------- | ------------------------------------------------------- | ------------------------------------------------- |
+| Yes                  | Yes                                                     | Valid HTTPS file.                                 |
+| Yes                  | No                                                      | Error. The container exits before starting Nginx. |
+| No                   | No                                                      | Valid HTTP or general configuration file.         |
+| No                   | Yes                                                     | Error. The marker is inconsistent or stale.       |
 
-Validation runs before Nginx starts.
+Comments and blank lines may precede the marker. A marker placed after an Nginx directive is not recognized. Validation runs before Nginx starts.
 
 ## Runtime flow without Let's Encrypt
 
@@ -319,11 +351,11 @@ The container does not need to restart to apply renewed certificates.
 
 Activation rules:
 
-| Let's Encrypt | File without `# https_site` | File with `# https_site` |
-|---|---|---|
-| Disabled | Linked before Nginx starts. | Linked before Nginx starts. |
-| Enabled, before Certbot | Linked. | Not linked. |
-| Enabled, after Certbot | Remains linked. | Linked. |
+| Let's Encrypt           | File without `# https_site` | File with `# https_site`    |
+| ----------------------- | --------------------------- | --------------------------- |
+| Disabled                | Linked before Nginx starts. | Linked before Nginx starts. |
+| Enabled, before Certbot | Linked.                     | Not linked.                 |
+| Enabled, after Certbot  | Remains linked.             | Linked.                     |
 
 ## ACME configuration
 
@@ -384,7 +416,7 @@ The image includes `certbot` and uses the `webroot` authenticator. It does not r
 
 ## Operational contracts
 
-1. Every file with active TLS directives must include `# https_site` before the first active directive.
+1. Every file with active TLS directives must include `# https_site` before its first non-comment, non-blank directive.
 2. `/etc/nginx/sites-available` is operator-managed and read-only from the container perspective.
 3. `/etc/nginx/sites-enabled` is container-managed and must not be mounted from the host.
 4. `/etc/letsencrypt` must be persisted.
