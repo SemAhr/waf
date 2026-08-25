@@ -23,12 +23,125 @@ podman compose up -d
 
 The example uses placeholder domains and backend addresses and is not ready to run unchanged. See [`example/README.md`](example/README.md) for prerequisites, configuration, persistence, and operational guidance.
 
+## Publishing images to Docker Hub
+
+The commands below build and publish multi-architecture images for `linux/amd64` and `linux/arm64`. Run them from the repository root.
+
+### 1. Log in
+
+Authenticate Podman against Docker Hub before pushing manifests:
+
+```bash
+podman login docker.io
+```
+
+Podman stores the credentials in its authentication file. Do not put Docker Hub passwords or access tokens directly in this README or in shell scripts. A Docker Hub access token is recommended instead of an account password.
+
+### 2. Stable channel
+
+The stable channel uses the selected stable Nginx version. `--manifest` creates a local manifest list instead of a single-architecture image:
+
+```bash
+podman build \
+  --pull=always \
+  --platform linux/amd64,linux/arm64 \
+  --build-arg NGINX_WAF_VERSION=0.1.0 \
+  --build-arg NGINX_CHANNEL=stable \
+  --build-arg NGINX_VERSION=1.30.4 \
+  --manifest nginx-waf:0.1.0-nginx1.30.4-alpine3.24.1 \
+  .
+```
+
+The tag records the WAF version, Nginx version, and Alpine version used by `Containerfile`. Push the immutable version tag first, then publish the channel aliases:
+
+```bash
+podman manifest push --all \
+  nginx-waf:0.1.0-nginx1.30.4-alpine3.24.1 \
+  docker://docker.io/semahr/nginx-waf:0.1.0-nginx1.30.4-alpine3.24.1
+
+podman manifest push --all \
+  nginx-waf:0.1.0-nginx1.30.4-alpine3.24.1 \
+  docker://docker.io/semahr/nginx-waf:0.1.0-stable
+
+podman manifest push --all \
+  nginx-waf:0.1.0-nginx1.30.4-alpine3.24.1 \
+  docker://docker.io/semahr/nginx-waf:stable
+
+podman manifest push --all \
+  nginx-waf:0.1.0-nginx1.30.4-alpine3.24.1 \
+  docker://docker.io/semahr/nginx-waf:latest
+```
+
+`latest` points to the stable release in this workflow. The `0.1.0-stable` and `stable` tags are aliases that can move when a new stable image is released; the versioned tag should be used when an immutable reference is required.
+
+### 3. Mainline channel
+
+The mainline channel follows the selected mainline Nginx version. It is published with the same two target architectures:
+
+```bash
+podman build \
+  --pull=always \
+  --platform linux/amd64,linux/arm64 \
+  --build-arg NGINX_WAF_VERSION=0.1.0 \
+  --build-arg NGINX_CHANNEL=mainline \
+  --build-arg NGINX_VERSION=1.31.4 \
+  --manifest nginx-waf:0.1.0-nginx1.31.4-alpine3.24.1 \
+  .
+```
+
+Push the immutable version tag and the mainline aliases:
+
+```bash
+podman manifest push --all \
+  nginx-waf:0.1.0-nginx1.31.4-alpine3.24.1 \
+  docker://docker.io/semahr/nginx-waf:0.1.0-nginx1.31.4-alpine3.24.1
+
+podman manifest push --all \
+  nginx-waf:0.1.0-nginx1.31.4-alpine3.24.1 \
+  docker://docker.io/semahr/nginx-waf:0.1.0-mainline
+
+podman manifest push --all \
+  nginx-waf:0.1.0-nginx1.31.4-alpine3.24.1 \
+  docker://docker.io/semahr/nginx-waf:mainline
+```
+
+`podman manifest push --all` uploads every architecture image referenced by the local manifest. Clients then pull the image matching their platform automatically. The build may require a configured Podman machine and emulation support when the host cannot build both architectures natively.
+
+### Debian variant
+
+The Debian equivalent is available as [`Containerfile.debian`](Containerfile.debian). Build it explicitly with `-f` and replace the Alpine version in the local tag with the Debian base version:
+
+```bash
+podman build \
+  --pull=always \
+  --platform linux/amd64,linux/arm64 \
+  --build-arg NGINX_WAF_VERSION=0.1.0 \
+  --build-arg NGINX_CHANNEL=stable-debian \
+  --build-arg NGINX_VERSION=1.30.4 \
+  --build-arg DEBIAN_VERSION=bookworm-slim \
+  --manifest nginx-waf:0.1.0-nginx1.30.4-debian-bookworm \
+  -f Containerfile.debian \
+  .
+```
+
+Use a separate Docker Hub tag namespace for Debian, for example `0.1.0-stable-debian` and `stable-debian`, so Alpine and Debian images are not accidentally mixed under the same channel tag.
+
+### Build arguments
+
+| Argument            | Purpose                                                                                   |
+| ------------------- | ----------------------------------------------------------------------------------------- |
+| `NGINX_WAF_VERSION` | Version of this WAF image, used in labels and release tags.                               |
+| `NGINX_CHANNEL`     | Release channel, such as `stable`, `mainline`, or `stable-debian`.                        |
+| `NGINX_VERSION`     | Nginx source version compiled into the image.                                             |
+| `DEBIAN_VERSION`    | Debian base image used by `Containerfile.debian`; not used by the Alpine `Containerfile`. |
+
 ## Repository layout
 
 Files required to build the image stay at the repository root:
 
 ```text
 Containerfile
+Containerfile.debian
 entrypoint.sh
 nginx.conf
 scripts/

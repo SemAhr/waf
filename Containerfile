@@ -1,4 +1,11 @@
+# nginx-waf
+ARG NGINX_WAF_VERSION=dev
+
+# Nginx
+ARG NGINX_CHANNEL=custom
 ARG NGINX_VERSION=1.30.4
+
+# Dependencies
 ARG MODSECURITY_VERSION=v3.0.16
 ARG MODSECURITY_NGINX_VERSION=v1.0.4
 ARG HEADERS_MORE_VERSION=v0.40
@@ -137,9 +144,36 @@ RUN ./configure \
     && make -j"$(nproc)" \
     && make install
 
+RUN /usr/sbin/nginx -V
+
 FROM alpine:${ALPINE_VERSION} AS runtime
 
+ARG NGINX_WAF_VERSION
+ARG NGINX_CHANNEL
+ARG NGINX_VERSION
+
+ARG MODSECURITY_VERSION
+ARG MODSECURITY_NGINX_VERSION
+ARG HEADERS_MORE_VERSION
 ARG OWASP_CRS_VERSION
+ARG ALPINE_VERSION
+
+LABEL org.opencontainers.image.title="nginx-waf" \
+    org.opencontainers.image.description="Nginx with ModSecurity and OWASP Core Rule Set" \
+    org.opencontainers.image.source="https://github.com/Semahr/nginx-waf" \
+    org.opencontainers.image.version="${NGINX_WAF_VERSION}" \
+    io.github.semahr.nginx.channel="${NGINX_CHANNEL}" \
+    io.github.semahr.nginx.version="${NGINX_VERSION}" \
+    io.github.semahr.modsecurity.version="${MODSECURITY_VERSION}" \
+    io.github.semahr.modsecurity-nginx.version="${MODSECURITY_NGINX_VERSION}" \
+    io.github.semahr.headers-more.version="${HEADERS_MORE_VERSION}" \
+    io.github.semahr.owasp-crs.version="${OWASP_CRS_VERSION}" \
+    io.github.semahr.alpine.version="${ALPINE_VERSION}"
+
+ENV NGINX_WAF_VERSION="${NGINX_WAF_VERSION}" \
+    NGINX_CHANNEL="${NGINX_CHANNEL}" \
+    NGINX_VERSION="${NGINX_VERSION}" \
+    LD_LIBRARY_PATH="/usr/local/lib"
 
 RUN apk add --no-cache \
     ca-certificates \
@@ -166,7 +200,6 @@ COPY --from=build /etc/nginx/ /etc/nginx/
 # libmodsecurity runtime libs
 RUN mkdir -p /usr/local/lib
 COPY --from=build /out/lib/ /usr/local/lib/
-ENV LD_LIBRARY_PATH=/usr/local/lib
 
 # modsec base files
 RUN mkdir -p /etc/nginx/modsec
@@ -203,8 +236,10 @@ RUN mkdir -p \
 COPY nginx.conf /etc/nginx/nginx.conf
 
 COPY scripts/*.sh /usr/local/bin/
-COPY entrypoint.sh /entrypoint.sh
+COPY bin/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh /usr/local/bin/*.sh
+
+RUN nginx -t
 
 EXPOSE 80 443
 ENTRYPOINT ["/sbin/tini", "--", "/entrypoint.sh"]
