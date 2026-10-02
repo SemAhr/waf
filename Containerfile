@@ -1,8 +1,8 @@
 # nginx-waf
-ARG NGINX_WAF_VERSION=stable
+ARG NGINX_WAF_VERSION=0.1.1
 
 # Nginx
-ARG NGINX_CHANNEL=custom
+ARG NGINX_CHANNEL=stable
 ARG NGINX_VERSION=1.30.5
 
 # Dependencies
