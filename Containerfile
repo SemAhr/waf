@@ -1,16 +1,13 @@
-# nginx-waf
-ARG NGINX_WAF_VERSION=0.1.1
-
 # Nginx
 ARG NGINX_CHANNEL=stable
-ARG NGINX_VERSION=1.30.5
+ARG NGINX_VERSION=1.30.6
 
 # Dependencies
+ARG ALPINE_VERSION=3.24.4
 ARG MODSECURITY_VERSION=v3.0.17
 ARG MODSECURITY_NGINX_VERSION=v1.0.4
 ARG HEADERS_MORE_VERSION=v0.40
 ARG OWASP_CRS_VERSION=v4.29.0
-ARG ALPINE_VERSION=3.24.2
 
 FROM alpine:${ALPINE_VERSION} AS build
 
@@ -148,7 +145,6 @@ RUN /usr/sbin/nginx -V
 
 FROM alpine:${ALPINE_VERSION} AS runtime
 
-ARG NGINX_WAF_VERSION
 ARG NGINX_CHANNEL
 ARG NGINX_VERSION
 
@@ -160,8 +156,7 @@ ARG ALPINE_VERSION
 
 LABEL org.opencontainers.image.title="nginx-waf" \
     org.opencontainers.image.description="Nginx with ModSecurity and OWASP Core Rule Set" \
-    org.opencontainers.image.source="https://github.com/Semahr/nginx-waf" \
-    org.opencontainers.image.version="${NGINX_WAF_VERSION}" \
+    org.opencontainers.image.source="https://github.com/semahr/nginx-waf" \
     io.github.semahr.nginx.channel="${NGINX_CHANNEL}" \
     io.github.semahr.nginx.version="${NGINX_VERSION}" \
     io.github.semahr.modsecurity.version="${MODSECURITY_VERSION}" \
@@ -170,12 +165,12 @@ LABEL org.opencontainers.image.title="nginx-waf" \
     io.github.semahr.owasp-crs.version="${OWASP_CRS_VERSION}" \
     io.github.semahr.alpine.version="${ALPINE_VERSION}"
 
-ENV NGINX_WAF_VERSION="${NGINX_WAF_VERSION}" \
-    NGINX_CHANNEL="${NGINX_CHANNEL}" \
+ENV NGINX_CHANNEL="${NGINX_CHANNEL}" \
     NGINX_VERSION="${NGINX_VERSION}" \
     LD_LIBRARY_PATH="/usr/local/lib"
 
-RUN apk add --no-cache \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache \
     ca-certificates \
     libstdc++ \
     pcre \
